@@ -22,6 +22,9 @@ Enter each meter's old and new reading and the app works out the units used and 
 - **Print / Save as PDF.** A one-page A4 summary of all meters with a Note column for marking paid or unpaid by hand.
 - **Print tenant slips.** One slip per tenant, 12 per A4 page, showing the readings, units, rate, total amount and the last date of payment (the app asks for the date when you print). Slips are numbered and have dashed borders for cutting.
 - **Export and backup.** Export the current month as CSV, or back up and restore all data as a JSON file.
+- **Backup reminder.** The app shows the date of your last backup and a banner when you have not backed up for 14 days. It also offers a backup before you start a new month if the last one is over a week old.
+- **Reading checks.** Orange notes appear under a meter when its new reading is lower than the old one, the old reading differs from last month's new reading, or the units are far higher or lower than last month. You are asked to confirm before printing if any warnings remain.
+- **Install as an app.** On Chrome or Edge click **Install app** when it appears; on iPhone use Share → Add to Home Screen. Once installed (or visited once), it opens offline with its own icon.
 
 ## How to use
 
