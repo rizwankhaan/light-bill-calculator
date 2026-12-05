@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light Bill Calculator</title>
+<style>
+  :root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--muted:#6b7785;--line:#dde3ea;--accent:#1f6feb;--danger:#c62828}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  .app{max-width:980px;margin:0 auto;padding:16px}
+  h1{font-size:22px;margin:4px 0 12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .bar label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  input,select,button{font:inherit}
+  input,select{padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);min-width:0}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  button{padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer}
+  button:hover{background:#eef3fb}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#1858bd}
+  button.danger{color:var(--danger)}
+  .spacer{flex:1}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+  .bh{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
+  .bh .bname{font-weight:600;font-size:16px;flex:1 1 200px;min-width:200px}
+  .bh .spacer{display:none}
+  .bh label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .bh input[data-f=rate]{width:110px}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:12px;text-align:left;color:var(--muted);font-weight:600;padding:4px 6px}
+  td{padding:4px 6px;border-top:1px solid var(--line)}
+  td input{width:100%}
+  td.num,th.num{text-align:right}
+  td.u,td.a{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  td.a{font-weight:600}
+  td.bad{color:var(--danger)}
+  .bf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+  .grand{background:var(--card);border:2px solid var(--accent);border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;font-size:18px}
+  .hint{color:var(--muted);font-size:13px;margin:8px 2px}
+  #printArea,#slipArea{display:none}
+  @media (max-width:640px){
+    .scroll{overflow-x:auto}
+    table{min-width:560px}
+    .bh .bname{width:100%}
+  }
+
+  /* ---------- Print layout (A4, one page) ---------- */
+  /* Zero page margin removes the browser's own date/time and title header/footer; spacing comes from #printArea padding */
+  @page{size:A4;margin:0}
+  @media print{
+    body{background:#fff}
+    .app{display:none}
+    #printArea{display:block;color:#000;font-family:Arial,Helvetica,sans-serif;padding:10mm}
+    #printArea h2{margin:0;font-size:20px;text-align:center}
+    #printArea .sub{text-align:center;margin:2px 0 8px;font-size:13px}
+    #printArea table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+    #printArea th:nth-child(1){width:24%}
+    #printArea th:nth-child(2),#printArea th:nth-child(3){width:10%}
+    #printArea th:nth-child(4){width:8%}
+    #printArea th:nth-child(5){width:8%}
+    #printArea th:nth-child(6){width:11.5%}
+    #printArea th:nth-child(7){width:28.5%}
+    #printArea tbody td{height:8mm;word-wrap:break-word}
+    #printArea.dense tbody td{height:6mm}
+    #printArea.xdense tbody td{height:4.5mm}
+    #printArea td.note{text-align:left}
+
+    /* Tenant slips (8 per A4 page, 2 x 4, dashed borders for cutting) */
+    body.slips #printArea{display:none}
+    body.slips #slipArea{display:block;color:#000;font-family:Arial,Helvetica,sans-serif}
+    .spage{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:67mm;padding:10mm;break-after:page;page-break-after:always}
+    .spage:last-child{break-after:auto;page-break-after:auto}
+    .slip{border:1px dashed #000;padding:3mm 3.5mm;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;gap:1.6mm;break-inside:avoid;page-break-inside:avoid}
+    .slip{position:relative}
+    .slip .sno{position:absolute;top:2.5mm;right:3mm;font-size:13px;font-weight:700}
+    .slip .shm{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 3mm;font-size:13px;font-weight:700;padding-right:7mm}
+    .slip .sn{font-size:16px;font-weight:700;border-bottom:1px solid #000;padding-bottom:1mm;word-wrap:break-word}
+    .slip .sl{font-size:11px}
+    .slip .st{font-size:15px;font-weight:700}
+    .slip .sd{font-size:12px;font-weight:700;border-top:1px solid #000;padding-top:1.5mm;margin-top:auto}
+    #printArea th,#printArea td{border:1px solid #000;padding:3px 6px;color:#000}
+    #printArea th{background:#e6e6e6;font-weight:700;font-size:12px}
+    #printArea td.num,#printArea th.num{text-align:right}
+    #printArea tr.bhead td{background:#f0f0f0;font-weight:700}
+    #printArea tr.bsub td{font-weight:700;background:#fafafa}
+    #printArea tr.gtot td{font-weight:700;font-size:14px;background:#e6e6e6}
+    #printArea tr{page-break-inside:avoid}
+    #printArea .foot{margin-top:8px;font-size:10px;color:#444}
+    #printArea.dense table{font-size:10px}
+    #printArea.dense th,#printArea.dense td{padding:1px 4px}
+    #printArea.xdense table{font-size:8.5px}
+    #printArea.xdense th,#printArea.xdense td{padding:0 3px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Light Bill Calculator</h1>
+
+  <div class="bar">
+    <label>Property name (printed on bill)
+      <input id="property" placeholder="e.g. Rizwan Residency" style="width:230px">
+    </label>
+    <label>Billing month (click and type to rename, or pick a saved month to load it)
+      <input id="monthInput" list="monthList" autocomplete="off" style="width:300px">
+      <datalist id="monthList"></datalist>
+    </label>
+    <button id="newMonth" class="primary">+ Start new month</button>
+    <button id="delMonth" class="danger">Delete this month</button>
+  </div>
+
+  <div class="bar">
+    <button id="printBtn" class="primary">Print / Save as PDF</button>
+    <button id="slipBtn" class="primary">Print tenant slips</button>
+    <button id="csvBtn">Export month (CSV)</button>
+    <span class="spacer"></span>
+    <button id="jsonBtn">Backup all data (JSON)</button>
+    <button id="importBtn">Restore from JSON</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </div>
+
+  <div id="batches"></div>
+  <button id="addBatch">+ Add batch</button>
+
+  <p class="hint">Units = new reading &minus; old reading. Amount = units &times; batch rate, rounded to the nearest rupee for each meter. Everything saves automatically in this browser. Use "Backup all data" now and then to keep a copy.</p>
+
+  <div class="grand">
+    <div>Total units: <b id="gUnits">0</b></div>
+    <div>Grand total: <b>&#8377; <span id="gAmt">0</span></b></div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+<div id="slipArea"></div>
+
+<script>
+(function(){
+  const KEY = 'lightBillData_v1';
+  const $ = id => document.getElementById(id);
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  const slug = s => String(s).replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'month';
+  const keyLabel = k => { const m = /^(\d{4})-(\d{2})$/.exec(k); return m ? MONTHS[+m[2] - 1] + ' ' + m[1] : k; };
+  const sortedKeys = () => Object.keys(db.months).sort((a, b) => db.months[a].ts - db.months[b].ts);
+  const monthLabel = k => db.months[k].label;
+  function guessNextLabel(label){
+    const m = /^([A-Za-z]+)\s+(\d{4})$/.exec((label || '').trim());
+    if (m) {
+      const i = MONTHS.findIndex(x => x.toLowerCase() === m[1].toLowerCase());
+      if (i >= 0) { let y = +m[2], n = i + 1; if (n > 11) { n = 0; y++; } return MONTHS[n] + ' ' + y; }
+    }
+    return 'New month';
+  }
+  // Older saved data used YYYY-MM keys with no label: give each month a text label and an order.
+  function migrate(d){
+    Object.keys(d.months).forEach(k => {
+      const mo = d.months[k];
+      if (!mo.label) mo.label = keyLabel(k);
+      if (!mo.ts) { const m = /^(\d{4})-(\d{2})$/.exec(k); mo.ts = m ? Date.UTC(+m[1], +m[2] - 1, 1) : Date.now(); }
+    });
+    return d;
+  }
+
+  function newMeter(n){ return { id: uid(), name: 'Meter ' + n, old: null, new: null }; }
+  function newBatch(name, count){
+    const ms = []; for (let i = 1; i <= count; i++) ms.push(newMeter(i));
+    return { id: uid(), name: name, rate: null, meters: ms };
+  }
+
+  function load(){
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && d.months && d.current && d.months[d.current]) return migrate(d);
+    } catch (e) {}
+    const k = uid(), now = new Date();
+    return { property: '', current: k, months: { [k]: { label: MONTHS[now.getMonth()] + ' ' + now.getFullYear(), ts: Date.now(), batches: [newBatch('Batch 1', 6)] } } };
+  }
+  let db = load();
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('Could not save in this browser. Please use "Backup all data".'); }
+  }
+
+  const cur = () => db.months[db.current];
+
+  function calc(m, rate){
+    if (m.old == null || m.new == null) return { units: null, amount: null, bad: false };
+    const units = Math.round((m.new - m.old) * 1000) / 1000;
+    if (units < 0) return { units, amount: 0, bad: true };
+    const amount = Math.round(units * (rate || 0));
+    return { units, amount, bad: false };
+  }
+  const fmt = n => n == null ? '' : n.toLocaleString('en-IN');
+  const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+
+  /* ---------------- Rendering ---------------- */
+  function renderMonthInput(){
+    $('monthInput').value = cur().label;
+    $('monthList').innerHTML = sortedKeys().reverse().map(k => '<option value="' + esc(db.months[k].label) + '"></option>').join('');
+  }
+
+  function render(){
+    $('property').value = db.property || '';
+    renderMonthInput();
+    const box = $('batches');
+    box.innerHTML = cur().batches.map(b => {
+      const rows = b.meters.map(m => (
+        '<tr data-m="' + m.id + '">' +
+        '<td><input data-f="mname" value="' + esc(m.name) + '" placeholder="Name"></td>' +
+        '<td><input data-f="old" type="number" step="any" inputmode="decimal" value="' + esc(m.old) + '"></td>' +
+        '<td><input data-f="new" type="number" step="any" inputmode="decimal" value="' + esc(m.new) + '"></td>' +
+        '<td class="u"></td><td class="a"></td>' +
+        '<td><button data-act="delmeter" title="Remove meter">&#10005;</button></td></tr>'
+      )).join('');
+      return '<section class="card" data-b="' + b.id + '">' +
+        '<div class="bh">' +
+          '<input class="bname" data-f="bname" value="' + esc(b.name) + '" placeholder="Batch name">' +
+          '<label>Rate (&#8377; per unit)<input data-f="rate" type="number" step="any" min="0" inputmode="decimal" value="' + esc(b.rate) + '"></label>' +
+          '<span class="spacer"></span>' +
+          '<button class="danger" data-act="delbatch">Delete batch</button>' +
+        '</div>' +
+        '<div class="scroll"><table><thead><tr><th>Meter / Tenant name</th><th>Old reading</th><th>New reading</th><th class="num">Units</th><th class="num">Amount (&#8377;)</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<div class="bf"><button data-act="addmeter">+ Add meter</button><span class="spacer"></span>' +
+        '<span>Batch total &mdash; units: <b class="bu">0</b> &nbsp; amount: &#8377; <b class="ba">0</b></span></div>' +
+      '</section>';
+    }).join('');
+    updateTotals();
+  }
+
+  function updateTotals(){
+    let gu = 0, ga = 0;
+    cur().batches.forEach(b => {
+      let bu = 0, ba = 0;
+      const sec = document.querySelector('[data-b="' + b.id + '"]');
+      b.meters.forEach(m => {
+        const r = calc(m, b.rate);
+        const row = sec && sec.querySelector('[data-m="' + m.id + '"]');
+        if (row) {
+          const u = row.querySelector('.u'), a = row.querySelector('.a');
+          u.textContent = r.units == null ? '' : r.units;
+          a.textContent = r.amount == null ? '' : (r.bad ? 'Check!' : fmt(r.amount));
+          u.classList.toggle('bad', r.bad); a.classList.toggle('bad', r.bad);
+        }
+        if (!r.bad && r.units != null) { bu += r.units; ba += r.amount; }
+      });
+      bu = Math.round(bu * 1000) / 1000;
+      if (sec) { sec.querySelector('.bu').textContent = fmt(bu); sec.querySelector('.ba').textContent = fmt(ba); }
+      gu += bu; ga += ba;
+    });
+    $('gUnits').textContent = fmt(Math.round(gu * 1000) / 1000);
+    $('gAmt').textContent = fmt(ga);
+  }
+
+  /* ---------------- Events ---------------- */
+  const findBatch = id => cur().batches.find(b => b.id === id);
+
+  $('batches').addEventListener('input', e => {
+    const f = e.target.dataset.f; if (!f) return;
+    const sec = e.target.closest('[data-b]'); const b = findBatch(sec.dataset.b);
+    if (f === 'bname') b.name = e.target.value;
+    else if (f === 'rate') b.rate = num(e.target.value);
+    else {
+      const row = e.target.closest('[data-m]'); const m = b.meters.find(x => x.id === row.dataset.m);
+      if (f === 'mname') m.name = e.target.value;
+      else if (f === 'old') m.old = num(e.target.value);
+      else if (f === 'new') m.new = num(e.target.value);
+    }
+    save(); updateTotals();
+  });
+
+  $('batches').addEventListener('click', e => {
+    const act = e.target.dataset.act; if (!act) return;
+    const sec = e.target.closest('[data-b]'); const b = findBatch(sec.dataset.b);
+    if (act === 'addmeter') {
+      b.meters.push(newMeter(b.meters.length + 1));
+      // for a new meter in a past/current month, readings start blank
+      save(); render();
+    } else if (act === 'delmeter') {
+      const row = e.target.closest('[data-m]');
+      const m = b.meters.find(x => x.id === row.dataset.m);
+      if (confirm('Remove "' + (m.name || 'this meter') + '" from ' + monthLabel(db.current) + '?')) {
+        b.meters = b.meters.filter(x => x.id !== m.id); save(); render();
+      }
+    } else if (act === 'delbatch') {
+      if (confirm('Delete batch "' + (b.name || '') + '" and all its meters from ' + monthLabel(db.current) + '?')) {
+        cur().batches = cur().batches.filter(x => x.id !== b.id); save(); render();
+      }
+    }
+  });
+
+  $('addBatch').onclick = () => {
+    cur().batches.push(newBatch('Batch ' + (cur().batches.length + 1), 1));
+    save(); render();
+  };
+
+  $('property').addEventListener('input', e => { db.property = e.target.value; save(); });
+
+  // Month field: free text. Typing a new name renames the current month;
+  // typing/picking the name of another saved month loads that month.
+  const mi = $('monthInput');
+  mi.addEventListener('focus', () => { mi.placeholder = cur().label; mi.value = ''; });
+  mi.addEventListener('blur', () => { if (!mi.value.trim()) mi.value = cur().label; });
+  mi.addEventListener('change', () => {
+    const v = mi.value.trim();
+    if (!v) { mi.value = cur().label; return; }
+    const other = Object.keys(db.months).find(k => k !== db.current && db.months[k].label.toLowerCase() === v.toLowerCase());
+    if (other) { db.current = other; save(); render(); return; }
+    cur().label = v; save(); renderMonthInput();
+  });
+
+  $('newMonth').onclick = () => {
+    const keys = sortedKeys();
+    const src = db.months[keys[keys.length - 1]];
+    const base = guessNextLabel(src.label);
+    const exists = l => Object.keys(db.months).some(k => db.months[k].label.toLowerCase() === l.toLowerCase());
+    let label = base, n = 2;
+    while (exists(label)) label = base + ' (' + n++ + ')';
+    if (!confirm('Create "' + label + '" from "' + src.label + '"? Each meter\'s new reading becomes its old reading and new readings will be blank. You can rename the month afterwards in the Billing month field.')) return;
+    const k = uid();
+    db.months[k] = { label: label, ts: Date.now(), batches: src.batches.map(b => ({
+      id: b.id, name: b.name, rate: b.rate,
+      meters: b.meters.map(m => ({ id: m.id, name: m.name, old: m.new != null ? m.new : m.old, new: null }))
+    })) };
+    db.current = k; save(); render();
+  };
+
+  $('delMonth').onclick = () => {
+    const keys = Object.keys(db.months);
+    if (keys.length < 2) { alert('You need at least one month. Add a new month first.'); return; }
+    if (!confirm('Delete all data for ' + monthLabel(db.current) + '? This cannot be undone.')) return;
+    delete db.months[db.current];
+    db.current = sortedKeys().pop();
+    save(); render();
+  };
+
+  /* ---------------- Export / Import ---------------- */
+  function download(name, text, type){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  $('jsonBtn').onclick = () => download('light-bill-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(db, null, 2), 'application/json');
+
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = e => {
+    const file = e.target.files[0]; if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const d = JSON.parse(rd.result);
+        if (!d || !d.months || !d.current || !d.months[d.current]) throw new Error('bad');
+        if (!confirm('This will replace ALL data currently in this browser with the backup file. Continue?')) return;
+        db = migrate(d); save(); render();
+      } catch (err) { alert('This does not look like a valid backup file.'); }
+      $('importFile').value = '';
+    };
+    rd.readAsText(file);
+  };
+
+  $('csvBtn').onclick = () => {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [['Month','Batch','Meter','Old reading','New reading','Units','Rate','Amount'].map(q).join(',')];
+    cur().batches.forEach(b => b.meters.forEach(m => {
+      const r = calc(m, b.rate);
+      lines.push([monthLabel(db.current), b.name, m.name, m.old, m.new, r.units, b.rate, r.bad ? '' : r.amount].map(q).join(','));
+    }));
+    download('light-bill-' + slug(cur().label) + '.csv', lines.join('\r\n'), 'text/csv');
+  };
+
+  /* ---------------- Print ---------------- */
+  function buildPrint(){
+    const pa = $('printArea');
+    let rowsCount = 0, gu = 0, ga = 0, body = '';
+    cur().batches.forEach(b => {
+      body += '<tr class="bhead"><td colspan="7">' + esc(b.name) + '</td></tr>';
+      let bu = 0, ba = 0;
+      b.meters.forEach(m => {
+        const r = calc(m, b.rate); rowsCount++;
+        if (!r.bad && r.units != null) { bu += r.units; ba += r.amount; }
+        body += '<tr><td>' + esc(m.name) + '</td><td class="num">' + (m.old == null ? '-' : m.old) + '</td><td class="num">' + (m.new == null ? '-' : m.new) +
+          '</td><td class="num">' + (r.units == null ? '-' : r.units) + '</td><td class="num">' + (b.rate == null ? '-' : b.rate) +
+          '</td><td class="num">' + (r.amount == null || r.bad ? '-' : '&#8377; ' + fmt(r.amount)) + '</td><td class="note"></td></tr>';
+      });
+      bu = Math.round(bu * 1000) / 1000;
+      body += '<tr class="bsub"><td colspan="3" class="num">Total</td><td class="num">' + fmt(bu) + '</td><td></td><td class="num">&#8377; ' + fmt(ba) + '</td><td></td></tr>';
+      rowsCount += 2; gu += bu; ga += ba;
+    });
+    gu = Math.round(gu * 1000) / 1000;
+    pa.className = rowsCount > 70 ? 'xdense' : (rowsCount > 42 ? 'dense' : '');
+    pa.innerHTML =
+      '<h2>' + esc(db.property || 'Electricity Bill') + '</h2>' +
+      '<div class="sub">Electricity bill &mdash; ' + monthLabel(db.current) + '</div>' +
+      '<table><thead><tr><th>Meter / Tenant</th><th class="num">Old reading</th><th class="num">New reading</th><th class="num">Units</th><th class="num">Rate (&#8377;)</th><th class="num">Amount (&#8377;)</th><th>Note</th></tr></thead><tbody>' +
+      body +
+      '<tr class="gtot"><td colspan="3" class="num">GRAND TOTAL</td><td class="num">' + fmt(gu) + '</td><td></td><td class="num">&#8377; ' + fmt(ga) + '</td><td></td></tr>' +
+      '</tbody></table>' +
+      '<div class="foot">Printed on ' + new Date().toLocaleDateString('en-IN') + '</div>';
+  }
+
+  function buildSlips(due){
+    const slips = [];
+    let no = 0;
+    cur().batches.forEach(b => b.meters.forEach(m => {
+      no++;
+      const r = calc(m, b.rate);
+      const rate = b.rate == null ? '-' : b.rate;
+      let line;
+      if (r.units == null) line = 'New reading &minus; Old reading = Units: -';
+      else line = 'New reading <b>' + m.new + '</b> &minus; Old reading <b>' + m.old + '</b> = <b>' + r.units + '</b> units' + (r.bad ? ' &nbsp;(check readings)' : '');
+      const total = (r.amount == null || r.bad) ? '-' : '&#8377; ' + fmt(r.amount);
+      slips.push(
+        '<div class="slip">' +
+          '<div class="sno">' + no + '</div>' +
+          '<div class="shm">' + (db.property ? '<span>' + esc(db.property) + '</span>' : '') + '<span>' + esc(cur().label) + '</span></div>' +
+          '<div class="sn">' + esc(m.name) + '</div>' +
+          '<div class="sl">' + line + '</div>' +
+          '<div class="sl">Rate: &#8377; ' + rate + ' per unit</div>' +
+          '<div class="st">Total amount: ' + total + '</div>' +
+          '<div class="sd">Last date of payment: ' + (due ? esc(due) : '____________') + '</div>' +
+        '</div>'
+      );
+    }));
+    if (!slips.length) { alert('There are no meters to print.'); return false; }
+    const pages = [];
+    for (let i = 0; i < slips.length; i += 12) pages.push('<div class="spage">' + slips.slice(i, i + 12).join('') + '</div>');
+    $('slipArea').innerHTML = pages.join('');
+    return true;
+  }
+
+  $('printBtn').onclick = () => { document.body.classList.remove('slips'); buildPrint(); window.print(); };
+
+  $('slipBtn').onclick = () => {
+    const due = prompt('Enter the last date for bill payment (for example 15/12/2026).\nLeave empty to leave a blank line to write by hand.', '');
+    if (due === null) return;
+    if (!buildSlips(due.trim())) return;
+    document.body.classList.add('slips');
+    window.print();
+  };
+  window.addEventListener('afterprint', () => document.body.classList.remove('slips'));
+  window.addEventListener('beforeprint', buildPrint);
+
+  render();
+})();
+</script>
+</body>
+</html>
