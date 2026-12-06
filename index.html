@@ -772,7 +772,8 @@
     return fb;
   }
 
-  const docRef = () => fb.F.doc(fb.store, 'users', fbUser.uid);
+  // One shared document, so every allowed account (for example owner and family) sees the same data.
+  const docRef = () => fb.F.doc(fb.store, 'shared', 'lightBill');
 
   function applyRemote(r){
     let d;
@@ -806,11 +807,19 @@
   async function startSync(){
     const u = fbUser; syncReady = false; syncMsg = 'connecting…'; updateSyncUI();
     try {
-      const snap = await fb.F.getDoc(docRef());
+      let snap = await fb.F.getDoc(docRef());
+      let fromLegacy = false;
+      if (!snap.exists()) {
+        // Earlier versions kept each account's data in users/{uid}; carry that over once.
+        try {
+          const old = await fb.F.getDoc(fb.F.doc(fb.store, 'users', u.uid));
+          if (old.exists()) { snap = old; fromLegacy = true; }
+        } catch (e) { /* no access to the old location: nothing to migrate */ }
+      }
       if (fbUser !== u) return;
       syncReady = true;
       const unsynced = (db.updatedAt || 0) > (db.cloudRev || 0);
-      if (!snap.exists()) { if (!db.updatedAt) db.updatedAt = Date.now(); await pushNow(); }
+      if (!snap.exists()) { if (db.updatedAt) await pushNow(); }   // never upload an untouched, empty app
       else {
         const r = snap.data();
         if (r.updatedAt === db.cloudRev) { if (unsynced) await pushNow(); }
@@ -821,6 +830,7 @@
           lsSet('lightBillBeforeSyncCloud', r.data); db.updatedAt = Date.now(); persist(); await pushNow();
         }
       }
+      if (fromLegacy) await pushNow();   // create the shared document from the migrated data
       if (fbUser !== u) return;
       if (fbUnsub) fbUnsub();
       fbUnsub = fb.F.onSnapshot(docRef(), s => {

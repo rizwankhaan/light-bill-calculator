@@ -54,7 +54,8 @@ Click **Sign in to sync** and choose **Continue with Google** (or email and pass
 - **First sign-in on a device with different data.** The app asks which copy to keep, and keeps a safety copy of the one it replaces on that device.
 - **Sign out** stops syncing and leaves a copy of the data on that device.
 - **Deleting is permanent everywhere.** Sync is not a backup, so keep using **Backup all data (JSON)**, especially before starting a new month.
-- **Private.** Only the Google account named in your Firestore rules can read or write the data.
+- **Shared access.** Everyone you list in the Firestore rules (for example you and a family member) signs in with their own Google account and sees and edits the same data. If two people edit at the same moment, the latest change wins.
+- **Private.** Only the Google accounts listed in your Firestore rules can read or write the data.
 
 #### Setting up your own Firebase project
 
@@ -63,7 +64,7 @@ The Firebase settings in `index.html` (`FIREBASE_CONFIG`) belong to the owner's 
 1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
 2. **Authentication → Sign-in method:** turn on **Google** (set a support email, and optionally a friendlier public-facing project name) and/or **Email/Password** (then add your user under Authentication → Users). Ignore the Android SHA-1 notice.
 3. **Authentication → Settings → Authorized domains → Add domain:** add your site's domain without `https://`, for example `yourname.github.io`. Do not put it in the "Safelist client IDs" box, which is for something else.
-4. **Firestore Database → Create database:** choose a nearby location (for example `asia-south1`) and **production mode**. Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules) after replacing `YOUR_EMAIL@example.com` with the exact Google account you will sign in with, and click **Publish**. These rules let only that verified email read or write its own data and block everything else.
+4. **Firestore Database → Create database:** choose a nearby location (for example `asia-south1`) and **production mode**. Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules) after replacing the two placeholder emails with the exact Google accounts that should have access (use the same email twice if only one person needs it), and click **Publish**. These rules let only those verified emails read or write the shared data and block everything else. Keep real email addresses out of the repository: edit them in the Firebase console, not in the file you commit.
 5. **Project settings → Your apps → Web app (`</>`):** register an app, copy the config block, and replace `FIREBASE_CONFIG` in `index.html`. Leave Firebase Hosting unticked, since the site is on GitHub Pages.
 
 The config values in the page are public identifiers, not passwords. Your data is protected by the sign-in and the Firestore rules in step 4, so do not skip that step.
@@ -72,7 +73,7 @@ The config values in the page are public identifiers, not passwords. Your data i
 
 | Message | What it means and what to do |
 |---|---|
-| *This account is not allowed to use the database* | The Firestore rules do not match the signed-in email. Check the email in the rules is exactly the account you signed in with, that the rules are **Published**, and wait a minute before retrying. |
+| *This account is not allowed to use the database* | The Firestore rules do not match the signed-in email. Check the signed-in account's email is listed in the rules exactly (including any new family member), that the rules are **Published**, and wait a minute before retrying. |
 | *This website address is not authorised in Firebase* | Add your site's domain under Authentication → Settings → Authorized domains. |
 | *This sign-in method is not turned on* | Enable Google or Email/Password under Authentication → Sign-in method. |
 | *Could not load sign-in. Are you online?* | The Firebase scripts could not be downloaded. Check your internet connection. The app keeps working with local data. |
