@@ -318,6 +318,7 @@
 
   function render(){
     $('property').value = db.property || '';
+    $('dueInput').value = cur().due || '';
     renderMonthInput();
     const box = $('batches');
     box.innerHTML = cur().batches.map(b => {
@@ -437,6 +438,8 @@
   };
 
   $('property').addEventListener('input', e => { db.property = e.target.value; save(); });
+  // The payment date belongs to the billing month, so it is saved (and synced) with it.
+  $('dueInput').addEventListener('input', e => { cur().due = e.target.value; save(); });
 
   // Month field: free text. Typing a new name renames the current month;
   // typing/picking the name of another saved month loads that month.
@@ -587,6 +590,7 @@
     const due = prompt('Enter the last date for bill payment (for example 15/12/2026).\nLeave empty to leave a blank line to write by hand.', $('dueInput').value);
     if (due === null) return;
     $('dueInput').value = due.trim();
+    cur().due = due.trim(); save();
     if (!buildSlips(due.trim())) return;
     document.body.classList.add('slips');
     window.print();
