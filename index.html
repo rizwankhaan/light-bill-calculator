@@ -14,7 +14,10 @@
 <meta name="apple-mobile-web-app-title" content="Light Bill">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
-  :root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--muted:#6b7785;--line:#dde3ea;--accent:#1f6feb;--danger:#c62828}
+  :root{color-scheme:light dark;--bg:#f4f6f8;--card:#fff;--field:#fff;--hover:#eef3fb;--ink:#1d2733;--muted:#6b7785;--line:#dde3ea;--accent:#1f6feb;--danger:#c62828;--wbg:#fff7e6;--wbd:#f5c26b;--wink:#7a4b00;--w2bg:#fff1e6;--w2bd:#f0a36b;--w2ink:#8a3b00;--wmsg:#b45309}
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#12161b;--card:#1b2128;--field:#10151a;--hover:#26303a;--ink:#e6ebf0;--muted:#93a3b3;--line:#2f3a45;--accent:#4c8dff;--danger:#ff7b7b;--wbg:#3a2e12;--wbd:#7a5d1c;--wink:#f3d58b;--w2bg:#3d2616;--w2bd:#82502a;--w2ink:#f6c79b;--wmsg:#f0a35e}
+  }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
   .app{max-width:980px;margin:0 auto;padding:16px}
@@ -22,10 +25,10 @@
   .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
   .bar label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
   input,select,button{font:inherit}
-  input,select{padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);min-width:0}
+  input,select{padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);min-width:0}
   input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
-  button{padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:#fff;cursor:pointer}
-  button:hover{background:#eef3fb}
+  button{padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);cursor:pointer}
+  button:hover{background:var(--hover)}
   button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
   button.primary:hover{background:#1858bd}
   button.danger{color:var(--danger)}
@@ -41,22 +44,28 @@
   td{padding:4px 6px;border-top:1px solid var(--line)}
   td input{width:100%}
   td.num,th.num{text-align:right}
-  td.u,td.a{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  td.u,td.a,td.pu{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  td.pu{color:var(--muted);font-size:13px}
+  td.pu .up{color:#c2410c}
+  td.pu .dn{color:#15803d}
+  td.act{white-space:nowrap}
+  button.wa{padding:6px 9px;font-size:13px;color:#128c7e;border-color:#128c7e}
+  @media (prefers-color-scheme:dark){ button.wa{color:#4fd1a5;border-color:#2f8f73} td.pu .up{color:#fb923c} td.pu .dn{color:#4ade80} }
   td.a{font-weight:600}
   td.bad{color:var(--danger)}
   .bf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
   .grand{background:var(--card);border:2px solid var(--accent);border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;font-size:18px}
   .hint{color:var(--muted);font-size:13px;margin:8px 2px}
-  .banner{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#fff7e6;border:1px solid #f5c26b;color:#7a4b00;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+  .banner{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--wbg);border:1px solid var(--wbd);color:var(--wink);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
   .banner[hidden]{display:none}
-  .banner.warn{background:#fff1e6;border-color:#f0a36b;color:#8a3b00}
-  .wmsg{font-size:12px;color:#b45309;margin-top:3px;line-height:1.3}
+  .banner.warn{background:var(--w2bg);border-color:var(--w2bd);color:var(--w2ink)}
+  .wmsg{font-size:12px;color:var(--wmsg);margin-top:3px;line-height:1.3}
   .wmsg[hidden]{display:none}
   .bkinfo{font-size:13px;color:var(--muted)}
   #printArea,#slipArea{display:none}
   @media (max-width:640px){
     .scroll{overflow-x:auto}
-    table{min-width:560px}
+    table{min-width:720px}
     .bh .bname{width:100%}
   }
 
@@ -121,6 +130,9 @@
       <input id="monthInput" list="monthList" autocomplete="off" style="width:300px">
       <datalist id="monthList"></datalist>
     </label>
+    <label>Last payment date (slips and sharing)
+      <input id="dueInput" placeholder="e.g. 15/12/2026" style="width:190px">
+    </label>
     <button id="newMonth" class="primary">+ Start new month</button>
     <button id="delMonth" class="danger">Delete this month</button>
   </div>
@@ -128,6 +140,7 @@
   <div class="bar">
     <button id="printBtn" class="primary">Print / Save as PDF</button>
     <button id="slipBtn" class="primary">Print tenant slips</button>
+    <button id="shareMainBtn" class="wa">Share bill on WhatsApp</button>
     <button id="csvBtn">Export month (CSV)</button>
     <button id="installBtn" hidden>Install app</button>
     <span class="spacer"></span>
@@ -281,8 +294,8 @@
         '<td><input data-f="mname" value="' + esc(m.name) + '" placeholder="Name"><div class="wmsg" hidden></div></td>' +
         '<td><input data-f="old" type="number" step="any" inputmode="decimal" value="' + esc(m.old) + '"></td>' +
         '<td><input data-f="new" type="number" step="any" inputmode="decimal" value="' + esc(m.new) + '"></td>' +
-        '<td class="u"></td><td class="a"></td>' +
-        '<td><button data-act="delmeter" title="Remove meter">&#10005;</button></td></tr>'
+        '<td class="u"></td><td class="pu"></td><td class="a"></td>' +
+        '<td class="act"><button class="wa" data-act="share" title="Share this tenant\'s slip on WhatsApp">Share</button> <button data-act="delmeter" title="Remove meter">&#10005;</button></td></tr>'
       )).join('');
       return '<section class="card" data-b="' + b.id + '">' +
         '<div class="bh">' +
@@ -291,7 +304,7 @@
           '<span class="spacer"></span>' +
           '<button class="danger" data-act="delbatch">Delete batch</button>' +
         '</div>' +
-        '<div class="scroll"><table><thead><tr><th>Meter / Tenant name</th><th>Old reading</th><th>New reading</th><th class="num">Units</th><th class="num">Amount (&#8377;)</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<div class="scroll"><table><thead><tr><th>Meter / Tenant name</th><th>Old reading</th><th>New reading</th><th class="num">Units</th><th class="num" title="Units used in the previous month">Last month</th><th class="num">Amount (&#8377;)</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<div class="bf"><button data-act="addmeter">+ Add meter</button><span class="spacer"></span>' +
         '<span>Batch total &mdash; units: <b class="bu">0</b> &nbsp; amount: &#8377; <b class="ba">0</b></span></div>' +
       '</section>';
@@ -313,7 +326,17 @@
         const w = checkMeter(m, r, prev);
         if (w) warnCount++;
         if (row) {
-          const u = row.querySelector('.u'), a = row.querySelector('.a'), wm = row.querySelector('.wmsg');
+          const u = row.querySelector('.u'), a = row.querySelector('.a'), wm = row.querySelector('.wmsg'), pu = row.querySelector('.pu');
+          const pm = prev[m.id], pUnits = (pm && pm.old != null && pm.new != null) ? Math.round((pm.new - pm.old) * 1000) / 1000 : null;
+          if (pUnits == null) pu.textContent = '-';
+          else {
+            let arrow = '';
+            if (r.units != null && !r.bad && pUnits > 0 && r.units !== pUnits) {
+              const pct = Math.round((r.units - pUnits) / pUnits * 100);
+              arrow = ' <span class="' + (pct > 0 ? 'up' : 'dn') + '">' + (pct > 0 ? '▲' : '▼') + Math.abs(pct) + '%</span>';
+            }
+            pu.innerHTML = pUnits + arrow;
+          }
           u.textContent = r.units == null ? '' : r.units;
           a.textContent = r.amount == null ? '' : (r.bad ? 'Check!' : fmt(r.amount));
           u.classList.toggle('bad', r.bad); a.classList.toggle('bad', r.bad);
@@ -356,7 +379,10 @@
   $('batches').addEventListener('click', e => {
     const act = e.target.dataset.act; if (!act) return;
     const sec = e.target.closest('[data-b]'); const b = findBatch(sec.dataset.b);
-    if (act === 'addmeter') {
+    if (act === 'share') {
+      const row = e.target.closest('[data-m]');
+      shareSlip(b, b.meters.find(x => x.id === row.dataset.m));
+    } else if (act === 'addmeter') {
       b.meters.push(newMeter(b.meters.length + 1));
       // for a new meter in a past/current month, readings start blank
       save(); render();
@@ -526,14 +552,129 @@
 
   $('slipBtn').onclick = () => {
     if (!confirmWarnings()) return;
-    const due = prompt('Enter the last date for bill payment (for example 15/12/2026).\nLeave empty to leave a blank line to write by hand.', '');
+    const due = prompt('Enter the last date for bill payment (for example 15/12/2026).\nLeave empty to leave a blank line to write by hand.', $('dueInput').value);
     if (due === null) return;
+    $('dueInput').value = due.trim();
     if (!buildSlips(due.trim())) return;
     document.body.classList.add('slips');
     window.print();
   };
   window.addEventListener('afterprint', () => document.body.classList.remove('slips'));
   window.addEventListener('beforeprint', buildPrint);
+
+  /* ---------------- Share on WhatsApp (images) ---------------- */
+  const FONT = 'Arial, Helvetica, sans-serif';
+  function mkCanvas(w, h){
+    const c = document.createElement('canvas'), s = 2;
+    c.width = w * s; c.height = h * s;
+    const x = c.getContext('2d'); x.scale(s, s);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#000'; x.textBaseline = 'top';
+    return { c: c, x: x };
+  }
+  function fit(x, text, maxW){
+    text = String(text == null ? '' : text);
+    if (x.measureText(text).width <= maxW) return text;
+    while (text.length > 1 && x.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+    return text + '…';
+  }
+  const rupee = n => '₹ ' + fmt(n);
+
+  function drawSlip(b, m, due){
+    const W = 720, H = 420, k = mkCanvas(W, H), x = k.x;
+    const r = calc(m, b.rate), rate = b.rate == null ? '-' : b.rate;
+    x.strokeStyle = '#000'; x.lineWidth = 2; x.strokeRect(10, 10, W - 20, H - 20);
+    x.textAlign = 'left'; x.font = 'bold 28px ' + FONT;
+    x.fillText(fit(x, db.property || '', W * 0.55), 36, 34);
+    x.textAlign = 'right'; x.fillText(fit(x, cur().label, W * 0.4), W - 36, 34);
+    x.textAlign = 'left'; x.font = 'bold 40px ' + FONT;
+    x.fillText(fit(x, m.name, W - 72), 36, 88);
+    x.fillRect(36, 146, W - 72, 2);
+    x.font = '26px ' + FONT;
+    x.fillText(r.units == null ? 'Readings not entered' : fit(x, 'New ' + m.new + '  −  Old ' + m.old + '  =  ' + r.units + ' units', W - 72), 36, 166);
+    x.fillText('Rate: ₹ ' + rate + ' per unit', 36, 210);
+    x.font = 'bold 40px ' + FONT;
+    x.fillText('Total amount: ' + ((r.amount == null || r.bad) ? '-' : rupee(r.amount)), 36, 258);
+    x.fillRect(36, 336, W - 72, 2);
+    x.font = 'bold 28px ' + FONT;
+    x.fillText(fit(x, 'Last date of payment: ' + (due || '__________'), W - 72), 36, 354);
+    return k.c;
+  }
+
+  function drawMain(){
+    const rows = [];
+    cur().batches.forEach(b => {
+      let bu = 0, ba = 0;
+      rows.push({ t: 'batch', name: b.name });
+      b.meters.forEach(m => {
+        const r = calc(m, b.rate);
+        if (!r.bad && r.units != null) { bu += r.units; ba += r.amount; }
+        rows.push({ t: 'meter', c: [m.name, m.old == null ? '-' : m.old, m.new == null ? '-' : m.new, r.units == null ? '-' : r.units, b.rate == null ? '-' : b.rate, (r.amount == null || r.bad) ? '-' : rupee(r.amount)] });
+      });
+      rows.push({ t: 'sub', u: Math.round(bu * 1000) / 1000, a: ba });
+    });
+    let gu = 0, ga = 0;
+    rows.forEach(r => { if (r.t === 'sub') { gu += r.u; ga += r.a; } });
+    const W = 1000, RH = 38, X0 = 40, widths = [270, 140, 140, 90, 100, 180], TOP = 110;
+    const H = TOP + RH * (rows.length + 2) + 30, k = mkCanvas(W, H), x = k.x;
+    x.textAlign = 'center'; x.font = 'bold 34px ' + FONT;
+    x.fillText(fit(x, db.property || 'Electricity Bill', W - 80), W / 2, 24);
+    x.font = '22px ' + FONT; x.fillText('Electricity bill — ' + cur().label, W / 2, 68);
+    const xs = [X0]; widths.forEach((w, i) => xs.push(xs[i] + w));
+    const tot = xs[xs.length - 1] - X0;
+    x.strokeStyle = '#000'; x.lineWidth = 1.5;
+    function cell(i, y, text, bold, right, fill){
+      if (fill) { x.fillStyle = fill; x.fillRect(xs[i], y, widths[i], RH); x.fillStyle = '#000'; }
+      x.strokeRect(xs[i], y, widths[i], RH);
+      x.font = (bold ? 'bold ' : '') + '20px ' + FONT;
+      x.textAlign = right ? 'right' : 'left';
+      x.fillText(fit(x, text, widths[i] - 16), right ? xs[i] + widths[i] - 8 : xs[i] + 8, y + 9);
+    }
+    function band(y, fill){ x.fillStyle = fill; x.fillRect(X0, y, tot, RH); x.fillStyle = '#000'; x.strokeRect(X0, y, tot, RH); }
+    let y = TOP;
+    ['Meter / Tenant', 'Old reading', 'New reading', 'Units', 'Rate (₹)', 'Amount (₹)'].forEach((h, i) => cell(i, y, h, true, i > 0, '#e6e6e6'));
+    y += RH;
+    rows.forEach(r => {
+      if (r.t === 'batch') { band(y, '#f0f0f0'); x.font = 'bold 20px ' + FONT; x.textAlign = 'left'; x.fillText(fit(x, r.name, tot - 16), X0 + 8, y + 9); }
+      else if (r.t === 'meter') r.c.forEach((v, i) => cell(i, y, v, i === 5, i > 0));
+      else {
+        band(y, '#fafafa'); x.font = 'bold 20px ' + FONT;
+        x.textAlign = 'right'; x.fillText('Total', xs[3] - 8, y + 9);
+        x.fillText(fmt(r.u), xs[4] - 8, y + 9);
+        x.fillText(rupee(r.a), xs[6] - 8, y + 9);
+      }
+      y += RH;
+    });
+    band(y, '#e6e6e6'); x.font = 'bold 22px ' + FONT; x.textAlign = 'right';
+    x.fillText('GRAND TOTAL', xs[3] - 8, y + 8); x.fillText(fmt(gu), xs[4] - 8, y + 8); x.fillText(rupee(ga), xs[6] - 8, y + 8);
+    return k.c;
+  }
+
+  const toFile = (c, name) => new Promise(res => c.toBlob(b => res(new File([b], name, { type: 'image/png' })), 'image/png'));
+  const safeName = s => String(s).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'bill';
+
+  async function shareImage(file, text){
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text: text });
+        return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    download(file.name, file, 'image/png');
+    alert('This device cannot send straight to WhatsApp, so the image was saved to your Downloads. Open WhatsApp and attach it to the chat.');
+  }
+
+  async function shareSlip(b, m){
+    const due = $('dueInput').value.trim();
+    const file = await toFile(drawSlip(b, m, due), safeName(m.name) + '-' + safeName(cur().label) + '.png');
+    shareImage(file, (db.property ? db.property + ' — ' : '') + cur().label + ' light bill for ' + m.name);
+  }
+
+  $('shareMainBtn').onclick = async () => {
+    if (!confirmWarnings()) return;
+    const file = await toFile(drawMain(), 'Light-bill-' + safeName(cur().label) + '.png');
+    shareImage(file, (db.property ? db.property + ' — ' : '') + cur().label + ' light bill');
+  };
 
   /* ---------------- Install as an app (PWA) ---------------- */
   let installEvt = null;

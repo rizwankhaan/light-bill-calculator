@@ -24,6 +24,9 @@ Enter each meter's old and new reading and the app works out the units used and 
 - **Export and backup.** Export the current month as CSV, or back up and restore all data as a JSON file.
 - **Backup reminder.** The app shows the date of your last backup and a banner when you have not backed up for 14 days. It also offers a backup before you start a new month if the last one is over a week old.
 - **Reading checks.** Orange notes appear under a meter when its new reading is lower than the old one, the old reading differs from last month's new reading, or the units are far higher or lower than last month. You are asked to confirm before printing if any warnings remain.
+- **Compare with last month.** Each meter shows last month's units with a ▲/▼ percentage change, so unusual usage stands out.
+- **Share on WhatsApp.** **Share bill on WhatsApp** sends the main bill as an image, and the **Share** button on each tenant row sends that tenant's slip (with the last payment date you typed in the date box). On a phone this opens the share sheet so you can pick WhatsApp; on a computer the image is saved so you can attach it in WhatsApp Web.
+- **Dark mode.** The screen follows your device's light or dark setting. Printouts always stay black on white.
 - **Install as an app.** On Chrome or Edge click **Install app** when it appears; on iPhone use Share → Add to Home Screen. Once installed (or visited once), it opens offline with its own icon.
 
 ## How to use

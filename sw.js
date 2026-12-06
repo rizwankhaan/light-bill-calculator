@@ -1,6 +1,6 @@
 // Service worker: lets the app open offline once it has been visited.
 // Network first (so updates arrive as soon as you are online), cached copy as fallback.
-const CACHE = 'light-bill-v1';
+const CACHE = 'light-bill-v2';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', event => {
