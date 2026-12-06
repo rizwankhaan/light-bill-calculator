@@ -36,13 +36,35 @@ Enter each meter's old and new reading and the app works out the units used and 
 3. Click **Print / Save as PDF** for the summary sheet, or **Print tenant slips** for individual slips.
 4. At the start of the next month, click **Start new month**.
 
-## Your data stays on your device
+## Where your data is stored
 
-All data is stored in your browser's local storage. Nothing is sent to any server, and this repository never receives your readings.
+By default all data is stored in your browser's local storage and nothing is sent anywhere. This repository never receives your readings.
 
-- Data is saved per browser and per device, so another phone or computer starts empty.
+- Without signing in, data is saved per browser and per device, so another phone or computer starts empty.
 - Clearing your browser data erases the saved data. Use **Backup all data (JSON)** regularly, and **Restore from JSON** to move your data to another device.
 - Please do not upload backup or CSV files to this repository, as they contain your tenants' names and readings.
+
+### Optional cloud sync (sign in)
+
+Click **Sign in to sync** to keep the same data on all your devices. After you sign in, your data is also saved in your own Firebase (Google) database, so it is stored on Google's servers as well as in your browser.
+
+- It is optional. The app works fully without signing in, and offline.
+- Edits sync automatically a moment after you make them, and show up on your other signed-in devices.
+- The first time you sign in on a device that already has different data, the app asks which copy to keep, and keeps a safety copy of the one it replaces on that device.
+- **Sign out** stops syncing and leaves a copy of the data on that device.
+- Keep using **Backup all data (JSON)** as an extra safety copy.
+
+#### Setting up your own Firebase project
+
+The Firebase settings in `index.html` (`FIREBASE_CONFIG`) belong to the owner's project. If you host your own copy, create your own:
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com) (the free Spark plan needs no card).
+2. **Authentication → Sign-in method:** turn on **Google** and/or **Email/Password** (for Email/Password, add your user under Authentication → Users).
+3. **Authentication → Settings → Authorized domains:** add your site's domain, for example `yourname.github.io`.
+4. **Firestore Database:** create a database in production mode, then open the **Rules** tab and paste the contents of [`firestore.rules`](firestore.rules) after replacing `YOUR_EMAIL@example.com` with your own email. Click **Publish**. These rules let only your verified email read or write your data.
+5. **Project settings → Your apps → Web app:** copy the config and replace `FIREBASE_CONFIG` in `index.html`.
+
+The config values in the page are public identifiers, not passwords. Your data is protected by the sign-in and the Firestore rules in step 4, so do not skip that step.
 
 ## Printing tips
 

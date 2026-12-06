@@ -62,6 +62,10 @@
   .wmsg{font-size:12px;color:var(--wmsg);margin-top:3px;line-height:1.3}
   .wmsg[hidden]{display:none}
   .bkinfo{font-size:13px;color:var(--muted)}
+  dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:16px;width:min(360px,calc(100% - 32px))}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  .signform{display:flex;flex-direction:column;gap:10px}
+  .signbtns{display:flex;gap:8px;justify-content:flex-end}
   #printArea,#slipArea{display:none}
   @media (max-width:640px){
     .scroll{overflow-x:auto}
@@ -122,6 +126,13 @@
 <div class="app">
   <h1>Light Bill Calculator</h1>
 
+  <div class="bar" id="syncBar">
+    <span id="syncStatus" class="bkinfo">Cloud sync is off. Your data is stored in this browser only.</span>
+    <span class="spacer"></span>
+    <button id="signInBtn" class="primary">Sign in to sync</button>
+    <button id="signOutBtn" hidden>Sign out</button>
+  </div>
+
   <div class="bar">
     <label>Property name (printed on bill)
       <input id="property" placeholder="e.g. Rizwan Residency" style="width:230px">
@@ -151,7 +162,7 @@
   </div>
 
   <div id="bkBanner" class="banner" hidden>
-    <span><b id="bkBannerText"></b> Your data is stored only in this browser, so a backup keeps it safe.</span>
+    <span><b id="bkBannerText"></b> Your data lives in this browser (and in your cloud account if you are signed in), so a backup file is an extra safe copy.</span>
     <button id="bkNow" class="primary">Download backup now</button>
     <button id="bkLater">Later</button>
   </div>
@@ -168,6 +179,21 @@
     <div>Grand total: <b>&#8377; <span id="gAmt">0</span></b></div>
   </div>
 </div>
+
+<dialog id="signDlg">
+  <form id="signForm" class="signform">
+    <b>Sign in to sync your data</b>
+    <button type="button" id="googleBtn" class="primary">Continue with Google</button>
+    <div class="bkinfo" style="text-align:center">or use email and password</div>
+    <input id="signEmail" type="email" placeholder="Email" autocomplete="username">
+    <input id="signPass" type="password" placeholder="Password" autocomplete="current-password">
+    <div id="signErr" class="wmsg" hidden></div>
+    <div class="signbtns">
+      <button type="button" id="signCancel">Cancel</button>
+      <button type="submit" id="emailBtn" class="primary">Sign in</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="printArea"></div>
 <div id="slipArea"></div>
@@ -218,9 +244,15 @@
   }
   let db = load();
 
-  function save(){
+  // persist(): write to this browser only. save(): a real edit - stamps the time, saves, and queues a cloud upload.
+  function persist(){
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('Could not save in this browser. Please use "Backup all data".'); }
     updateBackupInfo();
+  }
+  function save(){
+    db.updatedAt = Date.now();
+    persist();
+    scheduleCloudPush();
   }
 
   const cur = () => db.months[db.current];
@@ -686,6 +718,171 @@
     try { await installEvt.userChoice; } catch (e) {}
     installEvt = null; $('installBtn').hidden = true;
   };
+  /* ---------------- Cloud sync (optional, Firebase) ---------------- */
+  // The app works fully without this. Firebase is loaded from Google's CDN only after you sign in
+  // (or when you were signed in before), so offline use is never blocked.
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyDBT5tg1n6aBfxCQ456FpBNlZTDjKo5NI0',
+    authDomain: 'khan-electricity-calculator.firebaseapp.com',
+    projectId: 'khan-electricity-calculator',
+    storageBucket: 'khan-electricity-calculator.firebasestorage.app',
+    messagingSenderId: '869471340206',
+    appId: '1:869471340206:web:110248009416505198cf3f'
+  };
+  const FB_URL = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  const SYNC_FLAG = 'lightBillSync';
+  let fb = null, fbUser = null, fbUnsub = null, pushTimer = null, syncReady = false, syncMsg = '';
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const dbJSON = () => JSON.stringify(db, (k, v) => k === 'cloudRev' ? undefined : v);
+
+  function friendlyError(e){
+    const c = (e && e.code) || '';
+    if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-email') return 'Wrong email or password.';
+    if (c === 'auth/unauthorized-domain') return 'This website address is not authorised in Firebase. Add it under Authentication → Settings → Authorized domains.';
+    if (c === 'auth/operation-not-allowed') return 'This sign-in method is not turned on in Firebase (Authentication → Sign-in method).';
+    if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return 'Sign-in was cancelled.';
+    if (c === 'auth/network-request-failed') return 'No internet connection.';
+    if (c === 'auth/too-many-requests') return 'Too many attempts. Please wait a few minutes and try again.';
+    if (c === 'permission-denied') return 'This account is not allowed to use the database (check the Firestore security rules and the signed-in email).';
+    if (c === 'unavailable') return 'Cannot reach the server right now.';
+    if (!c) return 'Could not load sign-in. Are you online?';
+    return 'Something went wrong (' + c + ').';
+  }
+
+  function updateSyncUI(){
+    $('syncStatus').textContent = fbUser
+      ? 'Cloud sync: signed in as ' + (fbUser.email || 'your account') + (syncMsg ? ' — ' + syncMsg : '')
+      : 'Cloud sync is off. Your data is stored in this browser only.' + (syncMsg ? ' ' + syncMsg : '');
+    $('signInBtn').hidden = !!fbUser;
+    $('signOutBtn').hidden = !fbUser;
+  }
+
+  async function loadFirebase(){
+    if (fb) return fb;
+    const mods = await Promise.all([import(FB_URL + 'firebase-app.js'), import(FB_URL + 'firebase-auth.js'), import(FB_URL + 'firebase-firestore.js')]);
+    const A = mods[0], U = mods[1], F = mods[2];
+    const app = A.initializeApp(FIREBASE_CONFIG);
+    fb = { U: U, F: F, auth: U.getAuth(app), store: F.getFirestore(app) };
+    U.onAuthStateChanged(fb.auth, u => {
+      fbUser = u;
+      if (u) { lsSet(SYNC_FLAG, '1'); startSync(); } else stopSync();
+      updateSyncUI();
+    });
+    return fb;
+  }
+
+  const docRef = () => fb.F.doc(fb.store, 'users', fbUser.uid);
+
+  function applyRemote(r){
+    let d;
+    try { d = migrate(JSON.parse(r.data)); if (!d.months || !d.months[d.current]) throw new Error('bad'); }
+    catch (e) { syncMsg = 'cloud data could not be read'; updateSyncUI(); return; }
+    d.updatedAt = r.updatedAt; d.cloudRev = r.updatedAt;
+    db = d; persist(); render();
+  }
+
+  async function pushNow(){
+    if (!fb || !fbUser || !syncReady) return;
+    clearTimeout(pushTimer);
+    if (!db.updatedAt) db.updatedAt = Date.now();
+    const rev = db.updatedAt;
+    syncMsg = 'saving…'; updateSyncUI();
+    try {
+      await fb.F.setDoc(docRef(), { data: dbJSON(), updatedAt: rev });
+      db.cloudRev = Math.max(db.cloudRev || 0, rev); persist();
+      syncMsg = db.updatedAt === rev ? 'synced' : 'saving…';
+    } catch (e) { syncMsg = 'could not save: ' + friendlyError(e); }
+    updateSyncUI();
+  }
+
+  function scheduleCloudPush(){
+    if (!fb || !fbUser || !syncReady) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushNow, 1500);
+    syncMsg = 'saving…'; updateSyncUI();
+  }
+
+  async function startSync(){
+    const u = fbUser; syncReady = false; syncMsg = 'connecting…'; updateSyncUI();
+    try {
+      const snap = await fb.F.getDoc(docRef());
+      if (fbUser !== u) return;
+      syncReady = true;
+      const unsynced = (db.updatedAt || 0) > (db.cloudRev || 0);
+      if (!snap.exists()) { if (!db.updatedAt) db.updatedAt = Date.now(); await pushNow(); }
+      else {
+        const r = snap.data();
+        if (r.updatedAt === db.cloudRev) { if (unsynced) await pushNow(); }
+        else if (!unsynced || !hasData()) applyRemote(r);
+        else if (confirm('Your cloud account already has saved data, and this device has different data.\n\nOK = use the cloud data (this device\'s data is replaced).\nCancel = keep this device\'s data (the cloud data is replaced).')) {
+          lsSet('lightBillBeforeSyncLocal', dbJSON()); applyRemote(r);
+        } else {
+          lsSet('lightBillBeforeSyncCloud', r.data); db.updatedAt = Date.now(); persist(); await pushNow();
+        }
+      }
+      if (fbUser !== u) return;
+      if (fbUnsub) fbUnsub();
+      fbUnsub = fb.F.onSnapshot(docRef(), s => {
+        if (!s.exists() || s.metadata.hasPendingWrites) return;
+        const r = s.data();
+        if (r.updatedAt === db.cloudRev) return;
+        if (r.updatedAt > (db.updatedAt || 0)) { applyRemote(r); syncMsg = 'synced'; updateSyncUI(); }
+      }, e => { syncMsg = 'sync problem: ' + friendlyError(e); updateSyncUI(); });
+      if (syncMsg === 'connecting…') syncMsg = 'synced';
+    } catch (e) { syncMsg = 'sync problem: ' + friendlyError(e); }
+    updateSyncUI();
+  }
+
+  function stopSync(){
+    syncReady = false; clearTimeout(pushTimer);
+    if (fbUnsub) { fbUnsub(); fbUnsub = null; }
+    syncMsg = '';
+  }
+
+  function showSignErr(msg){ const el = $('signErr'); el.textContent = msg; el.hidden = !msg; }
+
+  async function doSignIn(kind){
+    showSignErr('');
+    try {
+      if (!fb) await loadFirebase();
+      if (kind === 'google') {
+        const p = new fb.U.GoogleAuthProvider();
+        try { await fb.U.signInWithPopup(fb.auth, p); }
+        catch (e) {
+          if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) { await fb.U.signInWithRedirect(fb.auth, p); return; }
+          throw e;
+        }
+      } else {
+        const em = $('signEmail').value.trim(), pw = $('signPass').value;
+        if (!em || !pw) { showSignErr('Enter your email and password.'); return; }
+        await fb.U.signInWithEmailAndPassword(fb.auth, em, pw);
+      }
+      $('signPass').value = '';
+      $('signDlg').close();
+    } catch (e) { showSignErr(friendlyError(e)); }
+  }
+
+  $('signInBtn').onclick = () => {
+    showSignErr(''); $('signDlg').showModal();
+    if (!fb) loadFirebase().catch(e => showSignErr(friendlyError(e)));   // warm up so the Google popup is not blocked
+  };
+  $('signCancel').onclick = () => $('signDlg').close();
+  $('googleBtn').onclick = () => doSignIn('google');
+  $('signForm').addEventListener('submit', e => { e.preventDefault(); doSignIn('email'); });
+  $('signOutBtn').onclick = async () => {
+    if (!fb) return;
+    lsSet(SYNC_FLAG, '0');
+    try { await fb.U.signOut(fb.auth); } catch (e) {}
+    syncMsg = 'Signed out. A copy of your data stays on this device.'; updateSyncUI();
+  };
+
+  if (lsGet(SYNC_FLAG) === '1') {
+    syncMsg = navigator.onLine ? '' : 'Offline: showing the copy saved on this device.';
+    loadFirebase().catch(() => { syncMsg = 'Offline: showing the copy saved on this device.'; updateSyncUI(); });
+  }
+  updateSyncUI();
+
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
