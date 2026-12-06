@@ -1,6 +1,6 @@
 # Light Bill Calculator
 
-A simple, free electricity bill calculator for rented houses and rooms. It runs entirely in your browser from a single HTML file: no installation, no server, no sign-up.
+A simple, free electricity bill calculator for rented houses and rooms. It runs in your browser from a single HTML file: no installation and no server needed. Signing in to sync across devices is optional.
 
 **Live app:** https://rizwankhaan.github.io/light-bill-calculator/
 
@@ -46,25 +46,37 @@ By default all data is stored in your browser's local storage and nothing is sen
 
 ### Optional cloud sync (sign in)
 
-Click **Sign in to sync** to keep the same data on all your devices. After you sign in, your data is also saved in your own Firebase (Google) database, so it is stored on Google's servers as well as in your browser.
+Click **Sign in to sync** and choose **Continue with Google** (or email and password) to keep the same data on all your devices. Once signed in, your data is also saved in a private Firebase (Google) database, so it is stored on Google's servers as well as in your browser. The top of the page shows the status, for example *signed in as you@gmail.com — synced*.
 
-- It is optional. The app works fully without signing in, and offline.
-- Edits sync automatically a moment after you make them, and show up on your other signed-in devices.
-- The first time you sign in on a device that already has different data, the app asks which copy to keep, and keeps a safety copy of the one it replaces on that device.
+- **Optional.** The app works fully without signing in, and offline. Firebase is only loaded when you sign in.
+- **Automatic.** Edits are saved to the cloud a moment after you make them and appear on your other signed-in devices within a few seconds.
+- **Offline.** If you are offline, keep working as normal; changes sync when you are back online.
+- **First sign-in on a device with different data.** The app asks which copy to keep, and keeps a safety copy of the one it replaces on that device.
 - **Sign out** stops syncing and leaves a copy of the data on that device.
-- Keep using **Backup all data (JSON)** as an extra safety copy.
+- **Deleting is permanent everywhere.** Sync is not a backup, so keep using **Backup all data (JSON)**, especially before starting a new month.
+- **Private.** Only the Google account named in your Firestore rules can read or write the data.
 
 #### Setting up your own Firebase project
 
-The Firebase settings in `index.html` (`FIREBASE_CONFIG`) belong to the owner's project. If you host your own copy, create your own:
+The Firebase settings in `index.html` (`FIREBASE_CONFIG`) belong to the owner's project. If you host your own copy, create your own (the free Spark plan needs no card):
 
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com) (the free Spark plan needs no card).
-2. **Authentication → Sign-in method:** turn on **Google** and/or **Email/Password** (for Email/Password, add your user under Authentication → Users).
-3. **Authentication → Settings → Authorized domains:** add your site's domain, for example `yourname.github.io`.
-4. **Firestore Database:** create a database in production mode, then open the **Rules** tab and paste the contents of [`firestore.rules`](firestore.rules) after replacing `YOUR_EMAIL@example.com` with your own email. Click **Publish**. These rules let only your verified email read or write your data.
-5. **Project settings → Your apps → Web app:** copy the config and replace `FIREBASE_CONFIG` in `index.html`.
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
+2. **Authentication → Sign-in method:** turn on **Google** (set a support email, and optionally a friendlier public-facing project name) and/or **Email/Password** (then add your user under Authentication → Users). Ignore the Android SHA-1 notice.
+3. **Authentication → Settings → Authorized domains → Add domain:** add your site's domain without `https://`, for example `yourname.github.io`. Do not put it in the "Safelist client IDs" box, which is for something else.
+4. **Firestore Database → Create database:** choose a nearby location (for example `asia-south1`) and **production mode**. Open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules) after replacing `YOUR_EMAIL@example.com` with the exact Google account you will sign in with, and click **Publish**. These rules let only that verified email read or write its own data and block everything else.
+5. **Project settings → Your apps → Web app (`</>`):** register an app, copy the config block, and replace `FIREBASE_CONFIG` in `index.html`. Leave Firebase Hosting unticked, since the site is on GitHub Pages.
 
 The config values in the page are public identifiers, not passwords. Your data is protected by the sign-in and the Firestore rules in step 4, so do not skip that step.
+
+#### Troubleshooting sync
+
+| Message | What it means and what to do |
+|---|---|
+| *This account is not allowed to use the database* | The Firestore rules do not match the signed-in email. Check the email in the rules is exactly the account you signed in with, that the rules are **Published**, and wait a minute before retrying. |
+| *This website address is not authorised in Firebase* | Add your site's domain under Authentication → Settings → Authorized domains. |
+| *This sign-in method is not turned on* | Enable Google or Email/Password under Authentication → Sign-in method. |
+| *Could not load sign-in. Are you online?* | The Firebase scripts could not be downloaded. Check your internet connection. The app keeps working with local data. |
+| Another device shows old data | Refresh the page. If it still looks wrong, sign out and sign in again; the app will ask which copy to keep. |
 
 ## Printing tips
 
